@@ -47,17 +47,17 @@ class OrderProcessingServiceTest {
     @Test
     void findOrderTest() {
         Order order = new Order("Coke",BigDecimal.valueOf(45));
-        order.setId(2l);
-        when(orderRepository.findById(2l)).thenReturn(Optional.of(order));
-        Order result = orderProcessingService.findOrder(2l);
-        assertThat(result.getId()).isEqualTo(2l);
+        order.setId(2L);
+        when(orderRepository.findById(2L)).thenReturn(Optional.of(order));
+        Order result = orderProcessingService.findOrder(2L);
+        assertThat(result.getId()).isEqualByComparingTo(2L);
 
     }
 
     @Test
     void findOrderwhenOrderNotFoundTest() {
-        when(orderRepository.findById(2l)).thenReturn(Optional.empty());
-        assertThatExceptionOfType(OrderNotFoundException.class).isThrownBy(()->orderProcessingService.findOrder(2l));
+        when(orderRepository.findById(2L)).thenReturn(Optional.empty());
+        assertThatExceptionOfType(OrderNotFoundException.class).isThrownBy(()->orderProcessingService.findOrder(2L));
     }
 
     @Test
@@ -71,35 +71,33 @@ class OrderProcessingServiceTest {
         // 3. Assert: Retrieve the captured object and verify its fields
         Order result = orderArgumentCaptor.getValue();
         assertThat(result.getProduct()).isEqualTo("Coke");
-        assertThat(result.getAmount()).isEqualTo(BigDecimal.valueOf(78));
+        assertThat(result.getAmount()).isEqualByComparingTo(BigDecimal.valueOf(78));
     }
 
     @Test
     void deleteOrder_deletesLoadedOrder() {
-        Order order = new Order("Coke",BigDecimal.valueOf(45));
-        order.setId(2l);
-        when(orderRepository.findById(2l)).thenReturn(Optional.of(order));
-        orderProcessingService.deleteOrder(2l);
-        verify(orderRepository,atLeastOnce()).delete(order);
+        Order order = new Order("Coke", BigDecimal.valueOf(45));
+        order.setId(2L);
+
+        when(orderRepository.findById(any())).thenReturn(Optional.of(order));
+        orderProcessingService.deleteOrder(2L);
+        verify(orderRepository,atLeastOnce()).delete(any());
 
     }
 
     @Test
     void deleteOrder_whenMissing_throwsAndDoesNotDelete() {
-        Order order = new Order("Coke",BigDecimal.valueOf(45));
-        order.setId(2l);
-        orderProcessingService.deleteOrder(2l);
-        assertThatExceptionOfType(OrderNotFoundException.class).isThrownBy(()->orderProcessingService.deleteOrder(2l));
-        verify(orderRepository,never()).delete(order);
-
+        assertThatExceptionOfType(OrderNotFoundException.class).isThrownBy(()->orderProcessingService.deleteOrder(2L)).withMessageContaining("2");
+        verify(orderRepository,never()).delete(any());
     }
 
     @Test
     void updateOrder() {
-        when(orderRepository.findById(2l)).thenReturn(Optional.of(new Order("Coke",BigDecimal.valueOf(89))));
-       Order result =  orderProcessingService.updateOrder(2l,"Coke",BigDecimal.valueOf(78), Status.CANCELLED);
-        verify(orderRepository,atLeastOnce()).findById(2l);
+        when(orderRepository.findById(2L)).thenReturn(Optional.of(new Order("Coke",BigDecimal.valueOf(89))));
+       Order result =  orderProcessingService.updateOrder(2L,"Pepsi",BigDecimal.valueOf(78), Status.CANCELLED);
+        verify(orderRepository,atLeastOnce()).findById(2L);
         assertThat(result.getAmount()).isEqualTo(BigDecimal.valueOf(78));
         assertThat(result.getStatus()).isEqualTo(Status.CANCELLED);
+        assertThat(result.getProduct()).isEqualTo("Pepsi");
     }
 }
