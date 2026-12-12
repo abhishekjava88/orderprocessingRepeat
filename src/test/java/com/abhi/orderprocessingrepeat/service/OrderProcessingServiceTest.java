@@ -4,10 +4,12 @@ import com.abhi.orderprocessingrepeat.exception.OrderNotFoundException;
 import com.abhi.orderprocessingrepeat.model.Order;
 import com.abhi.orderprocessingrepeat.model.Status;
 import com.abhi.orderprocessingrepeat.repository.OrderRepository;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.*;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -15,8 +17,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatException;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -32,9 +33,6 @@ class OrderProcessingServiceTest {
     @InjectMocks
     private OrderProcessingService orderProcessingService;
 
-    @BeforeEach
-    void setUp() {
-    }
 
     @Test
     void getOrderListTest() {
@@ -52,15 +50,14 @@ class OrderProcessingServiceTest {
         order.setId(2l);
         when(orderRepository.findById(2l)).thenReturn(Optional.of(order));
         Order result = orderProcessingService.findOrder(2l);
-        assertEquals(order.getId(),result.getId());
-
+        assertThat(result.getId()).isEqualTo(2l);
 
     }
 
     @Test
     void findOrderwhenOrderNotFoundTest() {
         when(orderRepository.findById(2l)).thenReturn(Optional.empty());
-        assertThrowsExactly(OrderNotFoundException.class,()->orderProcessingService.findOrder(2l));
+        assertThatExceptionOfType(OrderNotFoundException.class).isThrownBy(()->orderProcessingService.findOrder(2l));
     }
 
     @Test
@@ -73,15 +70,28 @@ class OrderProcessingServiceTest {
 
         // 3. Assert: Retrieve the captured object and verify its fields
         Order result = orderArgumentCaptor.getValue();
-        assertEquals("Coke",result.getProduct());
-        assertEquals(BigDecimal.valueOf(78),result.getAmount());
+        assertThat(result.getProduct()).isEqualTo("Coke");
+        assertThat(result.getAmount()).isEqualTo(BigDecimal.valueOf(78));
     }
 
     @Test
-    void deleteOrder() {
-        when(orderRepository.findById(2l)).thenReturn(Optional.of(new Order("Coke",BigDecimal.valueOf(89))));
-        Order result = orderProcessingService.deleteOrder(2l);
-        assertEquals(result.getProduct(),"Coke");
+    void deleteOrder_deletesLoadedOrder() {
+        Order order = new Order("Coke",BigDecimal.valueOf(45));
+        order.setId(2l);
+        when(orderRepository.findById(2l)).thenReturn(Optional.of(order));
+        orderProcessingService.deleteOrder(2l);
+        verify(orderRepository,atLeastOnce()).delete(order);
+
+    }
+
+    @Test
+    void deleteOrder_whenMissing_throwsAndDoesNotDelete() {
+        Order order = new Order("Coke",BigDecimal.valueOf(45));
+        order.setId(2l);
+        orderProcessingService.deleteOrder(2l);
+        assertThatExceptionOfType(OrderNotFoundException.class).isThrownBy(()->orderProcessingService.deleteOrder(2l));
+        verify(orderRepository,never()).delete(order);
+
     }
 
     @Test
@@ -89,7 +99,7 @@ class OrderProcessingServiceTest {
         when(orderRepository.findById(2l)).thenReturn(Optional.of(new Order("Coke",BigDecimal.valueOf(89))));
        Order result =  orderProcessingService.updateOrder(2l,"Coke",BigDecimal.valueOf(78), Status.CANCELLED);
         verify(orderRepository,atLeastOnce()).findById(2l);
-        assertEquals(result.getAmount(),BigDecimal.valueOf(78));
-        assertEquals(result.getStatus(),Status.CANCELLED);
+        assertThat(result.getAmount()).isEqualTo(BigDecimal.valueOf(78));
+        assertThat(result.getStatus()).isEqualTo(Status.CANCELLED);
     }
 }
