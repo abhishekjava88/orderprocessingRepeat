@@ -50,21 +50,24 @@ class OrderProcessingServiceTest {
         order.setId(2L);
         when(orderRepository.findById(2L)).thenReturn(Optional.of(order));
         Order result = orderProcessingService.findOrder(2L);
-        assertThat(result.getId()).isEqualByComparingTo(2L);
+        assertThat(result).isSameAs(order);
 
     }
 
     @Test
     void findOrderwhenOrderNotFoundTest() {
         when(orderRepository.findById(2L)).thenReturn(Optional.empty());
-        assertThatExceptionOfType(OrderNotFoundException.class).isThrownBy(()->orderProcessingService.findOrder(2L));
+        assertThatExceptionOfType(OrderNotFoundException.class).isThrownBy(()->orderProcessingService.findOrder(2L)).withMessageContaining("2");
     }
 
     @Test
     void createOrderTest() {
         // 1. Act: Call the method under test
-        orderProcessingService.createOrder("Coke",BigDecimal.valueOf(78));
+        Order savedOrder = new Order("Coke",BigDecimal.valueOf(78));
+        when(orderRepository.save(any())).thenReturn(savedOrder);
+        Order dbOrder = orderProcessingService.createOrder("Coke",BigDecimal.valueOf(78));
 
+        assertThat(dbOrder).isSameAs(savedOrder);
         // 2. Capture: Intercept the argument passed to the mock
         verify(orderRepository).save(orderArgumentCaptor.capture());
 
@@ -72,6 +75,8 @@ class OrderProcessingServiceTest {
         Order result = orderArgumentCaptor.getValue();
         assertThat(result.getProduct()).isEqualTo("Coke");
         assertThat(result.getAmount()).isEqualByComparingTo(BigDecimal.valueOf(78));
+
+
     }
 
     @Test
@@ -79,9 +84,9 @@ class OrderProcessingServiceTest {
         Order order = new Order("Coke", BigDecimal.valueOf(45));
         order.setId(2L);
 
-        when(orderRepository.findById(any())).thenReturn(Optional.of(order));
+        when(orderRepository.findById(2L)).thenReturn(Optional.of(order));
         orderProcessingService.deleteOrder(2L);
-        verify(orderRepository,atLeastOnce()).delete(any());
+        verify(orderRepository,atLeastOnce()).delete(order);
 
     }
 
@@ -92,12 +97,12 @@ class OrderProcessingServiceTest {
     }
 
     @Test
-    void updateOrder() {
+    void updateOrder_changesFieldsWithoutCallingSave() {
         when(orderRepository.findById(2L)).thenReturn(Optional.of(new Order("Coke",BigDecimal.valueOf(89))));
        Order result =  orderProcessingService.updateOrder(2L,"Pepsi",BigDecimal.valueOf(78), Status.CANCELLED);
-        verify(orderRepository,atLeastOnce()).findById(2L);
-        assertThat(result.getAmount()).isEqualTo(BigDecimal.valueOf(78));
+        assertThat(result.getAmount()).isEqualByComparingTo(BigDecimal.valueOf(78));
         assertThat(result.getStatus()).isEqualTo(Status.CANCELLED);
         assertThat(result.getProduct()).isEqualTo("Pepsi");
+        verify(orderRepository, never()).save(any());
     }
 }
