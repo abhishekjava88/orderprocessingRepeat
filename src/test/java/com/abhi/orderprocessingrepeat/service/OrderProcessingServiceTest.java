@@ -55,20 +55,20 @@ public class OrderProcessingServiceTest {
     }
 
     @Test
-    public void shouldThrowExceptionWhenOrderNotFound(){
+     void shouldThrowExceptionWhenOrderNotFound(){
         when(orderRepository.findById(2L)).thenReturn(Optional.empty());
-        assertThatExceptionOfType(OrderNotFoundException.class).isThrownBy(()->orderProcessingService.findOrder(2L)).withMessageContaining("2");
+        assertThatExceptionOfType(OrderNotFoundException.class).isThrownBy(()->orderProcessingService.findOrder(2L)).withMessageContaining("Order 2 not found");
     }
 
     @Test
-    public void shouldThrowExceptionWhenOrderToDeleteNotFound(){
+     void shouldThrowExceptionWhenOrderToDeleteNotFound(){
         when(orderRepository.findById(2L)).thenReturn(Optional.empty());
-        assertThatExceptionOfType(OrderNotFoundException.class).isThrownBy(()->orderProcessingService.deleteOrder(2L)).withMessageContaining("2");
+        assertThatExceptionOfType(OrderNotFoundException.class).isThrownBy(()->orderProcessingService.deleteOrder(2L)).withMessageContaining("Order 2 not found");
         verify(orderRepository,never()).delete(any());
     }
 
     @Test
-    public void shouldDeleteOrder(){
+     void shouldDeleteOrder(){
         Order order = new Order("Coke", BigDecimal.valueOf(78));
         order.setId(2L);
         when(orderRepository.findById(2L)).thenReturn(Optional.of(order));
@@ -109,5 +109,6 @@ public class OrderProcessingServiceTest {
         assertThat(updatedOrder.getProduct()).isEqualTo("Coke");
         assertThat(updatedOrder.getAmount()).isEqualByComparingTo(BigDecimal.valueOf(74));
         assertThat(updatedOrder.getStatus()).isEqualTo(Status.SHIPPED);
+        verify(orderRepository, never()).save(any());
     }
 }
