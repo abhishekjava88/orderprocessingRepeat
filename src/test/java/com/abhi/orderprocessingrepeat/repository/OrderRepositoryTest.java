@@ -27,10 +27,15 @@ class OrderRepositoryTest {
      void saveOrderTest(){
         Order order = new Order("Coke", BigDecimal.valueOf(78));
         Order savedOrder = orderRepository.save(order);
-        assertThat(savedOrder.getId()).isNotNull().isNotZero();
-        assertThat(savedOrder.getStatus()).isEqualTo(Status.PENDING);
-        assertThat(savedOrder.getUpdatedAt()).isNotNull();
-        assertThat(savedOrder.getCreatedAt()).isNotNull();
+        long id = savedOrder.getId();
+        entityManager.flush();
+        entityManager.clear();
+
+        Order reloadedOrder = orderRepository.findById(id).get();
+        assertThat(reloadedOrder.getId()).isNotNull().isNotZero();
+        assertThat(reloadedOrder.getStatus()).isEqualTo(Status.PENDING);
+        assertThat(reloadedOrder.getUpdatedAt()).isNotNull();
+        assertThat(reloadedOrder.getCreatedAt()).isNotNull();
 
     }
 
@@ -40,6 +45,19 @@ class OrderRepositoryTest {
         order.setStatus(Status.SHIPPED);
         Order savedOrder = orderRepository.save(order);
         assertThat(savedOrder.getStatus()).isEqualTo(Status.PENDING);
+
+    }
+
+    @Test
+    void testStatusIsSavedAsString(){
+        Order savedOrder = orderRepository.save(new Order("Coke", BigDecimal.valueOf(78)));
+        long id = savedOrder.getId();
+        entityManager.flush();
+        Object status = entityManager
+                .createNativeQuery("select status from orders where id = :id")
+                .setParameter("id", id)
+                .getSingleResult();
+        assertThat(status.toString()).isEqualTo(Status.PENDING.name());
 
     }
     
@@ -63,7 +81,7 @@ class OrderRepositoryTest {
 
         Order reloaded = orderRepository.findById(id).orElseThrow();
         assertThat(reloaded.getProduct()).isEqualTo("Pepsi");             // the update happened
-        assertThat(reloaded.getCreatedAt()).isEqualTo(originalCreatedAt); // but createdA
+        assertThat(reloaded.getCreatedAt()).isEqualTo(originalCreatedAt);
 
 
     }
@@ -81,7 +99,7 @@ class OrderRepositoryTest {
         Instant originalUpdatedAt = loaded.getUpdatedAt();
 
         //two Instant.now() calls can return the same value and hence wait
-        Thread.currentThread().sleep(500L);
+        Thread.sleep(10L);
         loaded.setProduct("Pepsi");
         entityManager.flush();     // UPDATE is sent: look at the SQL, updated should be
         entityManager.clear();
@@ -89,7 +107,7 @@ class OrderRepositoryTest {
 
         Order reloaded = orderRepository.findById(id).orElseThrow();
         assertThat(reloaded.getProduct()).isEqualTo("Pepsi");             // the update happened
-        assertThat(reloaded.getUpdatedAt()).isNotEqualTo(originalUpdatedAt);
+        assertThat(reloaded.getUpdatedAt()).isAfter(originalUpdatedAt);
 
 
     }
