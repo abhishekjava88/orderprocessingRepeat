@@ -1,5 +1,7 @@
 package com.abhi.orderprocessingrepeat.integration;
 
+import com.abhi.orderprocessingrepeat.model.Order;
+import com.abhi.orderprocessingrepeat.model.Status;
 import com.abhi.orderprocessingrepeat.repository.OrderRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
@@ -48,22 +50,20 @@ public class OrderFlowIntegrationTest {
               .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
               .andReturn();
         Long id = JsonPath.parse(result.getResponse().getContentAsString()).read("$.id", Long.class);
+
         assertThat(id).isNotNull().isNotZero();
 
-        MvcResult result1 = mockMvc.perform(get("/orders/{id}", id))
+        mockMvc.perform(get("/orders/{id}", id))
                 .andExpect(status().isOk())
-                .andReturn();
-        String product = JsonPath.parse(result1.getResponse().getContentAsString()).read("$.product", String.class);
-        assertThat(product).isEqualTo("Tea");
+                .andExpect(jsonPath("$.product").value("Tea"))
+                .andExpect(jsonPath("$.amount").value(5.50));
     }
 
     @Test
     void missingOrderShouldReturn404() throws Exception {
-        MvcResult result1 = mockMvc.perform(get("/orders/{id}", 78))
+        mockMvc.perform(get("/orders/{id}", Long.MAX_VALUE))
                 .andExpect(status().isNotFound())
-                .andReturn();
-        String message =  JsonPath.parse(result1.getResponse().getContentAsString()).read("$");
-        assertThat(message).contains("Order 78 not found");
+                .andExpect(content().string("Order %d not found.".formatted(Long.MAX_VALUE)));
     }
 
     @Test
@@ -82,20 +82,28 @@ public class OrderFlowIntegrationTest {
         {"product": "Coffee", "amount": 20, "status": "SHIPPED"}
         """;
 
-        MvcResult result1 = mockMvc.perform(put("/orders/{id}", id).contentType(MediaType.APPLICATION_JSON).content(productToUpdate))
+       mockMvc.perform(put("/orders/{id}", id).contentType(MediaType.APPLICATION_JSON).content(productToUpdate))
                 .andExpect(status().isOk())
                 .andReturn();
 
-        String product = JsonPath.parse(result1.getResponse().getContentAsString()).read("$.product", String.class);
+//What i had written
+        /*String product = JsonPath.parse(result1.getResponse().getContentAsString()).read("$.product", String.class);
         String status = JsonPath.parse(result1.getResponse().getContentAsString()).read("$.status", String.class);
-        BigDecimal amount =  JsonPath.parse(result1.getResponse().getContentAsString()).read("$.amount", BigDecimal.class);
-        assertThat(product).isEqualTo("Coffee");
-        assertThat(status).isEqualTo("SHIPPED");
-        assertThat(amount).isEqualTo(BigDecimal.valueOf(20L));
+        BigDecimal amount =  JsonPath.parse(result1.getResponse().getContentAsString()).read("$.amount", BigDecimal.class);*/
+
+/*
+The PUT response is built from the Java object the service returned: the managed entity, after the setters ran.
+ That object says "Coffee" whether or not the change was ever committed. If dirty checking were broken,
+ for example if someone removed @Transactional from updateOrder, this test would still pass.
+ */
+        Order saved = orderRepository.findById(id).orElseThrow();   // a fresh read from Postgres
+        assertThat(saved.getProduct()).isEqualTo("Coffee");
+        assertThat(saved.getStatus()).isEqualTo(Status.SHIPPED);
+        assertThat(saved.getAmount()).isEqualByComparingTo("20");
     }
 
     @Test
-    void deleteOrderShouldDelteOrder() throws Exception {
+    void deleteOrderShouldDeleteOrder() throws Exception {
         String body = """
         {"product": "Tea", "amount": 5.50}
         """;
@@ -113,12 +121,9 @@ public class OrderFlowIntegrationTest {
                 .andReturn();
 
         //find
-        String expectedMessage = "Order %d not found.".formatted(id);
-        MvcResult result1 = mockMvc.perform(get("/orders/{id}", id))
+         mockMvc.perform(get("/orders/{id}", id))
                 .andExpect(status().isNotFound())
-                .andReturn();
-        String message =  JsonPath.parse(result1.getResponse().getContentAsString()).read("$");
-        assertThat(message).isEqualTo(expectedMessage);
+                .andExpect(content().string("Order %d not found.".formatted(id)));
     }
 
 }
