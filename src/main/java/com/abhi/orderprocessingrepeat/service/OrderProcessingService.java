@@ -1,9 +1,11 @@
 package com.abhi.orderprocessingrepeat.service;
 
+import com.abhi.orderprocessingrepeat.event.OrderCreatedEvent;
 import com.abhi.orderprocessingrepeat.exception.OrderNotFoundException;
 import com.abhi.orderprocessingrepeat.model.Order;
 import com.abhi.orderprocessingrepeat.model.Status;
 import com.abhi.orderprocessingrepeat.repository.OrderRepository;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -17,6 +19,7 @@ import java.util.List;
 public class OrderProcessingService {
 
     private final OrderRepository orderRepository;
+    private final KafkaTemplate<String, OrderCreatedEvent> kafkaTemplate;
 
    public List<Order> getOrderList(){
         return orderRepository.findAll();
@@ -31,6 +34,7 @@ public class OrderProcessingService {
    public Order createOrder(String product, BigDecimal amount){
         Order orderToCreate = new Order(product,amount);
         Order dbOrder = orderRepository.save(orderToCreate);
+        kafkaTemplate.send("orders",String.valueOf(dbOrder.getId()),OrderCreatedEvent.from(dbOrder));
         return dbOrder;
    }
 
